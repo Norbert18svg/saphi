@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAPHICON — Cultura sáfica y arte disidente</title>
+<meta name="description" content="Saphicon: música en vivo, arte, comunidad y visibilidad lésbica en Buenos Aires.">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script>
+  document.documentElement.classList.add('js');
+  try { var t = localStorage.getItem('saphicon-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+
+<!--
+  ============================================================
+  SAPHICON — prototipo front-end (borrador)
+  - Todo el contenido de agenda, galería, artistas y textos es PLACEHOLDER.
+    Editá los arrays EVENTS, GALLERY y ARTISTS al final del archivo.
+  - Para usar fotos reales: reemplazá el <div class="art"> por un <img> (WebP, loading="lazy", alt descriptivo).
+    El duotono funciona igual sobre <img> (ver .g-item img / .duo en el CSS).
+  - El formulario de RECORDATORIOS NO envía ni guarda nada todavía: conectalo a tu backend/servicio de mailing (ver sección "Formulario").
+  - El cartel de "Más info" toma sus datos (horarios, qué incluye, lugar) del array EVENTS.
+  - Links de Threads y Spotify: completar en la sección Comunidad.
+  ============================================================
+-->
+
+<style>
+/* ---------- Tokens ---------- */
+:root{
+  --bg:#0A0A0A; --bg2:#1A1A1A; --fg:#F8F9FA; --muted:#C4C8CE;
+  --pink:#FF007F; --pink2:#FF2D95; --orange:#FF6B35; --violet:#9D4EDD; --violet2:#B5179E;
+  --lemon:#FFEA00; --mint:#00F5D4; --line:rgba(248,249,250,.18);
+  --on-pink:#0A0A0A; --glow:rgba(255,0,127,.55);
+  --grad:linear-gradient(135deg,var(--pink),var(--violet));
+  --f-display:"Archivo Black","Anton",Impact,sans-serif;
+  --f-body:"Inter","DM Sans",system-ui,sans-serif;
+  --f-mono:"Space Mono","JetBrains Mono",ui-monospace,monospace;
+  --gutter:clamp(1rem,4vw,3rem);
+  --header-h:64px;
+}
+:root[data-theme="light"]{
+  --bg:#F8F9FA; --bg2:#ECEDF1; --fg:#0A0A0A; --muted:#464B54;
+  --pink:#D6006A; --pink2:#E0197F; --orange:#D94A12; --violet:#7B2FC4; --violet2:#9A1088;
+  --lemon:#F2D600; --mint:#008F7A; --line:rgba(10,10,10,.22);
+  --on-pink:#FFFFFF; --glow:rgba(214,0,106,.35);
+}
+
+/* ---------- Base ---------- */
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:var(--header-h)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:clamp(1rem,.95rem + .25vw,1.125rem);line-height:1.6;overflow-x:hidden;transition:background .35s,color .35s}
+body.lock{overflow:hidden}
+img{max-width:100%;display:block}
+a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+h1,h2,h3{font-family:var(--f-display);line-height:.95;margin:0;font-weight:400;text-transform:uppercase;letter-spacing:-.01em}
+h2{font-size:clamp(2.2rem,7vw,5.5rem)}
+:focus-visible{outline:3px solid var(--mint);outline-offset:3px;border-radius:4px}
+.skip{position:absolute;left:-999px;top:0;background:var(--lemon);color:#0A0A0A;padding:.6rem 1rem;z-index:200;font-family:var(--f-mono)}
+.skip:focus{left:1rem;top:1rem}
+.tag{font-family:var(--f-mono);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--pink2)}
+:root[data-theme="light"] .tag{color:var(--pink)}
+.wrap{width:100%;max-width:1400px;margin-inline:auto;padding-inline:var(--gutter)}
+section{position:relative;padding-block:clamp(4rem,10vw,8rem)}
+.grid12{display:grid;grid-template-columns:repeat(12,1fr);gap:clamp(1rem,2.5vw,2rem)}
+
+/* Underline animado */
+.ulink{text-decoration:none;background:linear-gradient(var(--pink2),var(--pink2)) left bottom/0 2px no-repeat;transition:background-size .35s ease;padding-bottom:2px}
+.ulink:hover,.ulink:focus-visible{background-size:100% 2px}
+
+/* Botones con relleno desde abajo */
+.btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:.6rem;padding:.85rem 1.5rem;border:2px solid var(--pink);background:transparent;color:var(--fg);font-family:var(--f-mono);font-weight:700;font-size:.85rem;letter-spacing:.1em;text-transform:uppercase;text-decoration:none;border-radius:999px;isolation:isolate;transition:color .3s}
+.btn::before{content:"";position:absolute;inset:0;background:var(--pink);transform:translateY(101%);transition:transform .35s ease;z-index:-1}
+.btn:hover::before,.btn:focus-visible::before{transform:translateY(0)}
+.btn:hover,.btn:focus-visible{color:var(--on-pink)}
+.btn.lemon{border-color:var(--lemon)}
+.btn.lemon::before{background:var(--lemon)}
+.btn.lemon:hover,.btn.lemon:focus-visible{color:#0A0A0A}
+
+/* Revelado al scroll */
+.js .reveal{opacity:0;transform:translateY(28px);transition:opacity .7s ease,transform .7s ease}
+.js .reveal.in{opacity:1;transform:none}
+
+/* Progreso de scroll */
+#progress{position:fixed;top:0;left:0;height:3px;width:100%;background:var(--grad);transform-origin:0 50%;transform:scaleX(0);z-index:120;box-shadow:0 0 10px var(--glow)}
+
+/* ---------- Header ---------- */
+header.top{position:sticky;top:0;z-index:100;height:var(--header-h);display:flex;align-items:center;background:color-mix(in srgb,var(--bg) 94%,transparent);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.logo{font-family:var(--f-display);font-size:1.35rem;text-decoration:none;letter-spacing:.02em;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+nav.main ul{display:flex;gap:clamp(1rem,2.5vw,2rem);list-style:none;margin:0;padding:0}
+nav.main a{font-family:var(--f-mono);font-size:.8rem;letter-spacing:.1em;text-transform:uppercase}
+nav.main a.active{color:var(--pink2)}
+.head-tools{display:flex;gap:.6rem;align-items:center}
+.icon-btn{width:42px;height:42px;display:grid;place-items:center;border:1.5px solid var(--line);border-radius:50%;background:transparent;transition:border-color .25s,box-shadow .25s}
+.icon-btn:hover{border-color:var(--pink2);box-shadow:0 0 12px var(--glow)}
+.burger{display:none}
+.burger span{display:block;width:18px;height:2px;background:var(--fg);margin:3px 0;transition:transform .3s,opacity .3s}
+.burger[aria-expanded="true"] span:nth-child(1){transform:translateY(5px) rotate(45deg)}
+.burger[aria-expanded="true"] span:nth-child(2){opacity:0}
+.burger[aria-expanded="true"] span:nth-child(3){transform:translateY(-5px) rotate(-45deg)}
+
+.mobile-menu{position:fixed;inset:0;background:var(--pink);z-index:90;display:flex;flex-direction:column;justify-content:center;padding:calc(var(--header-h) + 1rem) var(--gutter) 2rem;transform:translateY(-100%);visibility:hidden;transition:transform .5s cubic-bezier(.7,0,.2,1),visibility 0s .5s}
+.mobile-menu.open{transform:none;visibility:visible;transition:transform .5s cubic-bezier(.7,0,.2,1)}
+.mobile-menu a{font-family:var(--f-display);font-size:clamp(2.4rem,12vw,4.5rem);text-transform:uppercase;text-decoration:none;color:#0A0A0A;line-height:1.1;display:block}
+:root[data-theme="light"] .mobile-menu a{color:#fff}
+.mobile-menu a:hover{-webkit-text-stroke:2px #0A0A0A;color:transparent}
+@media (max-width:860px){
+  nav.main{display:none}
+  .burger{display:grid}
+}
+
+/* ---------- Hero ---------- */
+#inicio{min-height:calc(100svh - var(--header-h));display:grid;align-content:center;overflow:hidden;padding-block:3rem;
+  background:radial-gradient(ellipse 70% 60% at 100% 0%,rgba(255,0,127,.45),transparent 65%),radial-gradient(ellipse 60% 55% at 90% 15%,rgba(157,78,221,.45),transparent 70%),var(--bg)}
+:root[data-theme="light"] #inicio{background:radial-gradient(ellipse 70% 60% at 100% 0%,rgba(214,0,106,.25),transparent 65%),radial-gradient(ellipse 60% 55% at 90% 15%,rgba(123,47,196,.22),transparent 70%),var(--bg)}
+.hero-inner{will-change:transform}
+.hero-kicker{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;margin-bottom:1.5rem}
+.glitch{position:relative;font-size:clamp(2.6rem,13.2vw,15rem);letter-spacing:-.02em;line-height:.9;display:inline-block}
+.glitch::before,.glitch::after{content:attr(data-text);position:absolute;inset:0;pointer-events:none;opacity:.85}
+.glitch::before{color:var(--mint);transform:translate(0);clip-path:inset(0 0 100% 0);animation:glitchA 5s infinite steps(1)}
+.glitch::after{color:var(--pink);clip-path:inset(0 0 100% 0);animation:glitchB 5s infinite steps(1)}
+:root[data-theme="light"] .glitch::before{color:var(--violet)}
+@keyframes glitchA{0%,90%,100%{clip-path:inset(0 0 100% 0);transform:translate(0)}91%{clip-path:inset(10% 0 60% 0);transform:translate(-6px,0)}93%{clip-path:inset(55% 0 20% 0);transform:translate(5px,0)}95%{clip-path:inset(30% 0 45% 0);transform:translate(-3px,0)}97%{clip-path:inset(0 0 100% 0)}}
+@keyframes glitchB{0%,91%,100%{clip-path:inset(0 0 100% 0);transform:translate(0)}92%{clip-path:inset(60% 0 10% 0);transform:translate(6px,0)}94%{clip-path:inset(15% 0 70% 0);transform:translate(-5px,0)}96%{clip-path:inset(40% 0 35% 0);transform:translate(3px,0)}98%{clip-path:inset(0 0 100% 0)}}
+.hero-sub{max-width:36ch;margin:1.5rem 0 2rem;font-size:clamp(1.1rem,2.4vw,1.6rem);font-weight:500}
+.hero-sub em{font-style:normal;color:var(--lemon)}
+:root[data-theme="light"] .hero-sub em{color:var(--violet2)}
+.hero-cta{display:flex;flex-wrap:wrap;gap:1rem}
+.scroll-hint{position:absolute;left:var(--gutter);bottom:1.5rem;font-family:var(--f-mono);font-size:.72rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+
+/* ---------- Manifiesto ---------- */
+#manifiesto{background:var(--bg);background-image:radial-gradient(var(--line) 1.2px,transparent 1.2px);background-size:26px 26px}
+.mani-text{grid-column:span 7;align-self:center}
+.mani-text h2{margin:1rem 0 2rem}
+.mani-text h2 .hl{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.mani-text p{font-size:clamp(1.15rem,2.2vw,1.7rem);line-height:1.45;max-width:34ch;font-weight:500;margin:0 0 1.2rem}
+.mani-text p.small{font-size:1rem;font-weight:400;color:var(--muted);max-width:52ch}
+.mani-car{grid-column:span 5}
+.vcar{position:relative;height:clamp(420px,70vh,640px);overflow:hidden;border-radius:24px;border:1.5px solid var(--line);-webkit-mask-image:linear-gradient(transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(transparent,#000 8%,#000 92%,transparent)}
+.vtrack{display:flex;flex-direction:column;gap:1rem;will-change:transform;animation:vscroll 38s linear infinite}
+.vcar:hover .vtrack,.vcar:focus-within .vtrack{animation-play-state:paused}
+@keyframes vscroll{to{transform:translateY(calc(-50% - .5rem))}}
+.vitem{position:relative;flex:none;height:clamp(200px,32vh,300px);border-radius:20px;overflow:hidden}
+.vitem .art{position:absolute;inset:0}
+.vitem::after{content:"";position:absolute;inset:0;background:var(--pink);opacity:0;mix-blend-mode:multiply;transition:opacity .35s}
+.vitem:hover::after{opacity:.65}
+.vitem span,.g-item .lbl,.card .art span{position:absolute;left:.8rem;bottom:.7rem;font-family:var(--f-mono);font-size:.72rem;letter-spacing:.12em;background:#0A0A0A;color:#F8F9FA;padding:.15rem .5rem;border-radius:4px;z-index:2}
+@media (max-width:860px){.mani-text,.mani-car{grid-column:1/-1}}
+
+/* ---------- Placeholders de arte (reemplazar por <img>) ---------- */
+.art-0{background:radial-gradient(circle at 20% 22%,var(--pink) 0 30%,transparent 31%),radial-gradient(circle at 82% 72%,var(--violet) 0 36%,transparent 37%),var(--bg2)}
+.art-1{background:repeating-linear-gradient(45deg,var(--orange) 0 18px,var(--pink) 18px 36px)}
+.art-2{background:linear-gradient(160deg,var(--violet),var(--pink) 60%,var(--orange))}
+.art-3{background:conic-gradient(from 90deg at 30% 60%,var(--mint),var(--violet),var(--pink),var(--mint))}
+.art-4{background:radial-gradient(circle at 50% 120%,var(--lemon) 0 25%,var(--orange) 26% 45%,var(--pink) 46% 65%,var(--violet) 66% 85%,var(--bg2) 86%)}
+.art-5{background:linear-gradient(90deg,var(--pink) 0 20%,var(--orange) 20% 40%,var(--lemon) 40% 60%,var(--mint) 60% 80%,var(--violet) 80%)}
+
+/* ---------- Agenda ---------- */
+#agenda{background:var(--bg2)}
+.sec-head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:1.5rem;margin-bottom:2.5rem}
+.filters{display:flex;gap:.5rem}
+.chip{padding:.55rem 1.2rem;border:1.5px solid var(--line);background:transparent;border-radius:999px;font-family:var(--f-mono);font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;transition:background .3s,color .3s,border-color .3s}
+.chip:hover{border-color:var(--pink2)}
+.chip[aria-pressed="true"]{background:var(--pink);border-color:var(--pink);color:var(--on-pink)}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(1rem,2.5vw,2rem)}
+.card{position:relative;display:flex;flex-direction:column;background:var(--bg);border:1.5px solid var(--line);border-radius:22px;overflow:hidden;transition:transform .35s ease,box-shadow .35s ease,opacity .3s ease,border-color .3s}
+.card.out{opacity:0;transform:translateY(16px) scale(.97)}
+.card[hidden]{display:none}
+.card:hover,.card:focus-within{transform:translateY(-8px);box-shadow:0 18px 40px -12px var(--glow);border-color:var(--pink2)}
+.card .flyer{position:relative;aspect-ratio:4/5;overflow:hidden}
+.card .art{position:absolute;inset:0;transition:transform .5s ease}
+.card:hover .art{transform:scale(1.06)}
+.card .date{position:absolute;top:1rem;left:1rem;z-index:3;min-width:64px;padding:.4rem .7rem;text-align:center;font-family:var(--f-display);line-height:1;background:var(--c,var(--pink));color:#0A0A0A;border-radius:12px;transition:background .3s,color .3s,transform .3s}
+.card .date b{display:block;font-weight:400;font-size:1.8rem}
+.card .date small{font-family:var(--f-mono);font-size:.7rem;letter-spacing:.14em}
+.card:hover .date{background:var(--lemon);transform:rotate(-4deg)}
+.card .body{padding:1.2rem 1.3rem 1.5rem;display:flex;flex-direction:column;gap:.8rem;flex:1}
+.card h3{font-size:1.5rem}
+.card .meta{font-family:var(--f-mono);font-size:.78rem;color:var(--muted);letter-spacing:.06em}
+.card .btn{align-self:flex-start;margin-top:auto}
+.card .past-tag{position:absolute;top:1rem;right:1rem;z-index:3;font-family:var(--f-mono);font-size:.7rem;background:#0A0A0A;color:#F8F9FA;padding:.2rem .6rem;border-radius:999px;letter-spacing:.1em}
+@media (max-width:980px){.cards{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:620px){.cards{grid-template-columns:1fr}}
+
+/* ---------- Galería ---------- */
+.masonry{columns:4 220px;column-gap:1rem}
+.g-item{position:relative;display:block;width:100%;margin:0 0 1rem;padding:0;border:0;border-radius:18px;overflow:hidden;break-inside:avoid;background:var(--bg2)}
+.g-item .art,.g-item img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.1);transition:filter .5s}
+.g-item .duo{position:absolute;inset:0;background:var(--grad);mix-blend-mode:color;opacity:1;transition:opacity .5s;z-index:1}
+.g-item:hover .art,.g-item:hover img,.g-item:focus-visible .art,.g-item:focus-visible img{filter:none}
+.g-item:hover .duo,.g-item:focus-visible .duo{opacity:0}
+.g-item{transition:transform .35s}
+.g-item:hover{transform:scale(.985)}
+dialog.lb{border:0;padding:0;background:transparent;max-width:none;max-height:none;width:100%;height:100%}
+dialog.lb::backdrop{background:rgba(0,0,0,.94)}
+.lb-inner{position:relative;width:100%;height:100%;display:grid;place-items:center;padding:4.5rem 1rem 3.5rem}
+.lb-stage{position:relative;width:min(92vw,820px);max-height:100%;border-radius:20px;overflow:hidden}
+.lb-stage .art{position:absolute;inset:0}
+.lb-cap{position:absolute;bottom:1rem;left:0;right:0;text-align:center;font-family:var(--f-mono);font-size:.8rem;color:#F8F9FA;letter-spacing:.12em}
+.lb-btn{position:absolute;width:52px;height:52px;border-radius:50%;border:2px solid var(--pink2);background:rgba(10,10,10,.7);color:#F8F9FA;font-size:1.4rem;display:grid;place-items:center;transition:background .25s,box-shadow .25s}
+.lb-btn:hover{background:var(--pink);box-shadow:0 0 16px var(--glow)}
+.lb-close{top:1rem;right:1rem}
+.lb-prev{left:1rem;top:50%;translate:0 -50%}
+.lb-next{right:1rem;top:50%;translate:0 -50%}
+
+/* ---------- Comunidad ---------- */
+#comunidad{overflow:hidden;background:var(--bg)}
+.marquee-bg{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-around;pointer-events:none;opacity:.14}
+.mq{display:flex;width:max-content;will-change:transform;white-space:nowrap;font-family:var(--f-display);font-size:clamp(3rem,9vw,8rem);text-transform:uppercase;color:transparent;-webkit-text-stroke:2px var(--fg);animation:mq 40s linear infinite}
+.mq:nth-child(2){animation-direction:reverse;animation-duration:55s;-webkit-text-stroke-color:var(--pink2)}
+.mq span{padding-right:2rem}
+@keyframes mq{to{transform:translateX(-50%)}}
+#comunidad .wrap{position:relative;z-index:2}
+.rows{display:flex;flex-direction:column;margin-top:2.5rem;border-top:1.5px solid var(--line)}
+.row{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:clamp(1rem,3vw,2.5rem);padding:1.8rem 0;border-bottom:1.5px solid var(--line);background:color-mix(in srgb,var(--bg) 70%,transparent);transition:padding .3s,background .3s}
+.row:hover{background:color-mix(in srgb,var(--pink) 14%,var(--bg))}
+.row svg{width:clamp(48px,8vw,84px);height:auto}
+.row h3{font-size:clamp(1.5rem,4vw,3rem)}
+.row p{margin:.3rem 0 0;color:var(--muted);max-width:44ch}
+@media (max-width:640px){.row{grid-template-columns:auto 1fr}.row .btn{grid-column:1/-1;justify-self:start}}
+
+/* ---------- Footer ---------- */
+footer{background:#0A0A0A;color:#C9CCD1;padding-block:clamp(4rem,8vw,6rem) 2rem;border-top:3px solid transparent;border-image:var(--grad) 1}
+:root[data-theme="light"] footer{background:#F0F1F4;color:#30343B}
+footer h2{color:var(--fg);font-size:clamp(2rem,6vw,4.5rem);margin-bottom:1rem}
+.f-left{grid-column:span 6}.f-right{grid-column:span 6}
+@media (max-width:860px){.f-left,.f-right{grid-column:1/-1}}
+form{display:grid;gap:1.2rem}
+.field{display:grid;gap:.4rem}
+.field label{font-family:var(--f-mono);font-size:.78rem;letter-spacing:.12em;text-transform:uppercase}
+.field input,.field textarea{width:100%;padding:.9rem 1rem;background:transparent;color:var(--fg);border:2px solid #4A4D55;border-radius:12px;font:inherit;transition:border-color .25s,box-shadow .25s}
+:root[data-theme="light"] .field input,:root[data-theme="light"] .field textarea{border-color:#8A8F99}
+.field input:focus,.field textarea:focus{outline:none;border-color:var(--pink2);box-shadow:0 0 0 3px var(--glow),0 0 18px var(--glow)}
+.field textarea{min-height:130px;resize:vertical}
+#formMsg{font-family:var(--f-mono);font-size:.82rem;min-height:1.4em;color:var(--mint)}
+.map{position:relative;aspect-ratio:16/10;border-radius:20px;overflow:hidden;border:1.5px solid #3a3d44;background:#141414;background-image:linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px);background-size:34px 34px;margin-bottom:1rem}
+.map::before{content:"";position:absolute;left:-10%;right:-10%;top:55%;height:14px;background:rgba(255,255,255,.12);transform:rotate(-8deg)}
+.map .pin{position:absolute;left:50%;top:46%;width:26px;height:26px;margin:-26px 0 0 -13px;background:var(--pink);border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 0 22px var(--glow)}
+.map .pin::after{content:"";position:absolute;inset:8px;background:#0A0A0A;border-radius:50%}
+.map small{position:absolute;left:1rem;bottom:.8rem;font-family:var(--f-mono);font-size:.75rem;color:#C9CCD1}
+.f-bottom{margin-top:3.5rem;padding-top:1.5rem;border-top:1px solid #34373e;display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem;font-family:var(--f-mono);font-size:.78rem}
+
+/* ---------- Modal de evento ---------- */
+:root{color-scheme:dark}
+:root[data-theme="light"]{color-scheme:light}
+dialog.evmodal{border:0;padding:0;margin:auto;background:transparent;color:var(--fg);width:min(960px,94vw);max-width:none;max-height:none;overflow:visible}
+dialog.evmodal::backdrop{background:rgba(0,0,0,.86)}
+dialog.evmodal[open]{animation:evIn .35s ease}
+@keyframes evIn{from{opacity:0;transform:translateY(24px) scale(.97)}to{opacity:1;transform:none}}
+.ev-box{position:relative;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);background:var(--bg);border:1.5px solid var(--pink2);border-radius:24px;overflow:hidden;box-shadow:0 0 44px var(--glow);max-height:88vh}
+.ev-flyer{position:relative;min-height:100%}
+.ev-flyer .art{position:absolute;inset:0}
+.ev-flyer .date{position:absolute;top:1rem;left:1rem;z-index:3;min-width:64px;padding:.4rem .7rem;text-align:center;font-family:var(--f-display);line-height:1;background:var(--c,var(--pink));color:#0A0A0A;border-radius:12px}
+.ev-flyer .date b{display:block;font-weight:400;font-size:1.8rem}
+.ev-flyer .date small{font-family:var(--f-mono);font-size:.7rem;letter-spacing:.14em}
+.ev-info{padding:clamp(1.4rem,3vw,2.4rem);overflow-y:auto;display:flex;flex-direction:column;gap:.9rem}
+.ev-info h3{font-size:clamp(1.7rem,4vw,2.6rem)}
+.ev-info h4{margin:.6rem 0 0;font-family:var(--f-mono);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--pink2);font-weight:700}
+:root[data-theme="light"] .ev-info h4{color:var(--pink)}
+.ev-place{margin:0;font-family:var(--f-mono);font-size:.8rem;color:var(--muted);letter-spacing:.05em}
+.sched,.incl{list-style:none;margin:0;padding:0}
+.sched li{display:grid;grid-template-columns:6ch 1fr;gap:1rem;padding:.55rem 0;border-bottom:1px dashed var(--line)}
+.sched b{font-family:var(--f-mono);color:var(--lemon)}
+:root[data-theme="light"] .sched b{color:var(--violet2)}
+.incl li{position:relative;padding:.3rem 0 .3rem 1.6rem}
+.incl li::before{content:"✦";position:absolute;left:0;color:var(--mint)}
+.ev-note{margin:.4rem 0 0;font-family:var(--f-mono);font-size:.74rem;color:var(--muted)}
+.ev-actions{margin-top:.6rem;display:flex;flex-wrap:wrap;gap:.8rem}
+.ev-close{z-index:5}
+@media (max-width:720px){
+  .ev-box{grid-template-columns:1fr;max-height:90vh;overflow-y:auto}
+  .ev-flyer{min-height:150px}
+  .ev-info{overflow:visible}
+}
+
+/* ---------- Formulario de recordatorios ---------- */
+.f-lead{margin:0 0 1.5rem;max-width:44ch}
+.field select{width:100%;padding:.9rem 1rem;background:transparent;color:var(--fg);border:2px solid #4A4D55;border-radius:12px;font:inherit;transition:border-color .25s,box-shadow .25s}
+:root[data-theme="light"] .field select{border-color:#8A8F99}
+.field select:focus{outline:none;border-color:var(--pink2);box-shadow:0 0 0 3px var(--glow),0 0 18px var(--glow)}
+.field select option{background:#1A1A1A;color:#F8F9FA}
+:root[data-theme="light"] .field select option{background:#F8F9FA;color:#0A0A0A}
+.field input[aria-invalid="true"]{border-color:#FF6B9D}
+.check{display:flex;gap:.7rem;align-items:flex-start;font-size:.9rem;line-height:1.45}
+.check input{width:20px;height:20px;margin-top:.15rem;accent-color:var(--pink);flex:none}
+
+/* ---------- RGB + animaciones extra ---------- */
+:root{
+  --rgbstops:#FF0040,#FF7A00,#FFEA00,#00F5D4,#00A2FF,#9D4EDD,#FF2D95,#FF0040;
+  --rgbline:linear-gradient(90deg,var(--rgbstops),var(--rgbstops));
+  --rgbonce:linear-gradient(90deg,var(--rgbstops));
+}
+:root[data-theme="light"]{
+  --rgbstops:#E0003A,#E55A00,#B89600,#00907A,#0080D6,#7B2FC4,#D6006A,#E0003A;
+}
+@property --ang{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes ang{to{--ang:360deg}}
+@keyframes hue{to{filter:hue-rotate(360deg)}}
+@keyframes twinkle{0%,100%{opacity:.2;transform:scale(.7) rotate(0)}50%{opacity:1;transform:scale(1.15) rotate(20deg)}}
+@keyframes drift{to{transform:translate3d(40px,-60px,0) scale(1.15)}}
+@keyframes wiggle{25%{transform:rotate(-10deg) scale(1.1)}60%{transform:rotate(8deg) scale(1.1)}100%{transform:none}}
+
+/* Texto RGB */
+/* El color cambia con hue-rotate (corre en la GPU) sobre un degradado fijo: mucho más fluido que mover el degradado */
+.glitch{background:var(--rgbonce);-webkit-background-clip:text;background-clip:text;color:transparent;will-change:filter;animation:hue 9s linear infinite}
+.hero-sub em,.mani-text h2 .hl{background:var(--rgbonce);-webkit-background-clip:text;background-clip:text;color:transparent;animation:hue 6s linear infinite}
+:root[data-theme="light"] .hero-sub em{color:transparent}
+.logo:hover,.logo:focus-visible{background-image:var(--rgbonce);animation:hue 3s linear infinite}
+.ulink{background-image:var(--rgbonce)}
+footer{border-image:var(--rgbline) 1}
+.mq:nth-child(1){-webkit-text-stroke-color:var(--mint)}
+
+/* Barra de progreso, botones */
+#progress{background:var(--rgbonce);animation:hue 6s linear infinite}
+.btn:not(.lemon):hover::before,.btn:not(.lemon):focus-visible::before{background:var(--rgbonce);animation:hue 2.5s linear infinite}
+
+/* Borde RGB giratorio: tarjetas (al hover) y cartel de evento (siempre) */
+.card::before,.ev-box::before{content:"";position:absolute;inset:0;padding:2.5px;border-radius:inherit;pointer-events:none;z-index:6;
+  background:conic-gradient(from var(--ang),var(--rgbstops));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
+  animation:ang 4s linear infinite}
+/* En tarjetas, el borde solo se anima mientras se está encima (antes giraba siempre en las 6) */
+.card::before{opacity:0;animation:none;transition:opacity .35s}
+.card:hover::before,.card:focus-within::before{opacity:1;animation:ang 4s linear infinite}
+
+/* Hero: manchas y destellos */
+.hero-inner{position:relative;z-index:1}
+.fx{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+/* Manchas con degradado radial (sin filter:blur, que era muy pesado) */
+.fx i{position:absolute;width:min(55vw,640px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,var(--b) 0,transparent 68%);opacity:.4;will-change:transform;animation:drift 16s ease-in-out infinite alternate}
+.fx i:nth-child(1){--b:#00A2FF;left:-14%;bottom:-24%}
+.fx i:nth-child(2){--b:#FFEA00;left:32%;bottom:-34%;opacity:.22;animation-duration:20s}
+.fx i:nth-child(3){--b:#FF0040;right:-12%;bottom:-6%;animation-duration:18s;animation-delay:-6s}
+:root[data-theme="light"] .fx i{opacity:.22}
+.spark{position:absolute;left:var(--x);top:var(--y);font-size:var(--s,1.4rem);color:var(--c);text-shadow:0 0 12px currentColor;animation:twinkle var(--d,3s) ease-in-out infinite}
+.spark:nth-of-type(odd){animation-delay:-1.2s}
+
+/* Cinta RGB */
+.ticker{overflow:hidden;background:var(--rgbonce);animation:hue 10s linear infinite;color:#0A0A0A;border-block:2px solid #0A0A0A;transform:rotate(-1.2deg);margin:1.2rem -2%;position:relative;z-index:3}
+.tk{display:flex;width:max-content;will-change:transform;white-space:nowrap;font-family:var(--f-display);text-transform:uppercase;font-size:clamp(1rem,2.4vw,1.6rem);padding:.55rem 0;animation:mq 30s linear infinite}
+.tk span{padding-right:1.6rem}
+
+/* Filas de comunidad */
+.row{position:relative}
+.row::after{content:"";position:absolute;left:0;right:0;bottom:-1.5px;height:3px;background:var(--rgbonce);transform:scaleX(0);transform-origin:left;transition:transform .5s ease}
+.row:hover::after{transform:scaleX(1);animation:hue 3s linear infinite}
+.row h3,.row p{transition:translate .3s ease}
+.row:hover h3,.row:hover p{translate:14px 0}
+.row:hover svg{animation:wiggle .7s ease}
+
+/* Pausa fuera de pantalla (lo maneja el JS) */
+.off,.off *,.off::before,.off::after{animation-play-state:paused!important}
+
+/* ---------- Movimiento reducido ---------- */
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+  .js .reveal{opacity:1;transform:none}
+  .vtrack,.mq,.tk{animation:none!important}
+  .vcar{overflow-y:auto}
+}
+</style>
+</head>
+
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<div id="progress" aria-hidden="true"></div>
+
+<header class="top">
+  <div class="wrap">
+    <a href="#inicio" class="logo" aria-label="Saphicon, ir al inicio">SAPHICON</a>
+    <nav class="main" aria-label="Principal">
+      <ul>
+        <li><a class="ulink" href="#inicio">Inicio</a></li>
+        <li><a class="ulink" href="#agenda">Agenda</a></li>
+        <li><a class="ulink" href="#galeria">Galería</a></li>
+        <li><a class="ulink" href="#comunidad">Comunidad</a></li>
+        <li><a class="ulink" href="#recordatorios">Recordatorios</a></li>
+      </ul>
+    </nav>
+    <div class="head-tools">
+      <button class="icon-btn" id="themeBtn" type="button" aria-label="Cambiar a modo claro" aria-pressed="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+      <button class="icon-btn burger" id="burger" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="mobileMenu">
+        <div><span></span><span></span><span></span></div>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="mobile-menu" id="mobileMenu" aria-label="Menú móvil">
+  <a href="#inicio">Inicio</a>
+  <a href="#manifiesto">Manifiesto</a>
+  <a href="#agenda">Agenda</a>
+  <a href="#galeria">Galería</a>
+  <a href="#comunidad">Comunidad</a>
+  <a href="#recordatorios">Recordatorios</a>
+</div>
+
+<main id="main">
+
+<!-- ============ 1. HERO ============ -->
+<section id="inicio" aria-labelledby="hero-title">
+  <div class="fx" aria-hidden="true">
+    <i></i><i></i><i></i>
+    <span class="spark" style="--x:6%;--y:16%;--c:#00F5D4;--d:3.2s">✦</span>
+    <span class="spark" style="--x:46%;--y:10%;--c:#FFEA00;--d:2.6s;--s:1rem">✦</span>
+    <span class="spark" style="--x:78%;--y:34%;--c:#FF2D95;--d:3.8s;--s:1.8rem">✦</span>
+    <span class="spark" style="--x:90%;--y:72%;--c:#00A2FF;--d:3s">✦</span>
+    <span class="spark" style="--x:30%;--y:82%;--c:#FF6B35;--d:2.9s;--s:1.1rem">✦</span>
+    <span class="spark" style="--x:62%;--y:88%;--c:#B5179E;--d:3.5s;--s:1.6rem">✦</span>
+  </div>
+  <div class="wrap hero-inner" id="heroInner">
+    <div class="hero-kicker tag"><span>Cultura sáfica</span><span>·</span><span>Arte disidente</span><span>·</span><span>Música en vivo</span></div>
+    <h1 class="glitch" id="hero-title" data-text="SAPHICON">SAPHICON</h1>
+    <p class="hero-sub">Un espacio de encuentro para la <em>visibilidad lésbica</em>, el arte y la fiesta. Buenos Aires.</p>
+    <div class="hero-cta">
+      <a class="btn" href="#agenda">Ver agenda</a>
+      <a class="btn lemon" href="#comunidad">Sumate a la comunidad</a>
+    </div>
+  </div>
+  <div class="scroll-hint" aria-hidden="true">↓ scroll</div>
+</section>
+
+<div class="ticker" aria-hidden="true"><div class="tk" id="tk"></div></div>
+
+<!-- ============ 2. MANIFIESTO ============ -->
+<section id="manifiesto" aria-labelledby="mani-title">
+  <div class="wrap grid12">
+    <div class="mani-text reveal">
+      <span class="tag">/ Manifiesto</span>
+      <h2 id="mani-title">Hacer <span class="hl">lugar</span> para vernos</h2>
+      <p>Saphicon es un punto de encuentro para la cultura sáfica: música en vivo, arte, fandom y comunidad.</p>
+      <p>Una fiesta donde las lesbianas, bisexuales y disidencias somos protagonistas, no invitadas.</p>
+      <p class="small">[Texto de ejemplo: reemplazar por el manifiesto real del colectivo.] Se presenta en el ecosistema del centro cultural Feliza Cultura Arcoiris, en Av. Córdoba, Buenos Aires.</p>
+    </div>
+    <div class="mani-car reveal">
+      <div class="vcar" role="region" aria-label="Carrusel de imágenes de eventos" tabindex="0">
+        <div class="vtrack" id="vtrack"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3. AGENDA ============ -->
+<section id="agenda" aria-labelledby="agenda-title">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div>
+        <span class="tag">/ Agenda</span>
+        <h2 id="agenda-title">Próximos<br>eventos</h2>
+      </div>
+      <div class="filters" role="group" aria-label="Filtrar eventos">
+        <button class="chip" type="button" data-filter="upcoming" aria-pressed="true">Próximos</button>
+        <button class="chip" type="button" data-filter="past" aria-pressed="false">Pasados</button>
+      </div>
+    </div>
+    <div class="cards" id="cards" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- ============ 4. GALERÍA ============ -->
+<section id="galeria" aria-labelledby="gal-title">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div>
+        <span class="tag">/ Archivo visual</span>
+        <h2 id="gal-title">Lo que<br>pasó</h2>
+      </div>
+      <p class="tag" style="max-width:30ch">Pasá el mouse (o enfocá con teclado) para ver los colores reales.</p>
+    </div>
+    <div class="masonry" id="masonry"></div>
+  </div>
+</section>
+
+<dialog class="lb" id="lightbox" aria-label="Visor de imágenes">
+  <div class="lb-inner">
+    <button class="lb-btn lb-close" type="button" id="lbClose" aria-label="Cerrar">✕</button>
+    <button class="lb-btn lb-prev" type="button" id="lbPrev" aria-label="Imagen anterior">←</button>
+    <div class="lb-stage" id="lbStage"><div class="art" id="lbArt"></div></div>
+    <button class="lb-btn lb-next" type="button" id="lbNext" aria-label="Imagen siguiente">→</button>
+    <div class="lb-cap" id="lbCap" aria-live="polite"></div>
+  </div>
+</dialog>
+
+<!-- Cartel de "Más info" de cada evento (se llena desde EVENTS) -->
+<dialog class="evmodal" id="evModal" aria-labelledby="evTitle">
+  <div class="ev-box">
+    <button class="lb-btn lb-close ev-close" type="button" id="evClose" aria-label="Cerrar">✕</button>
+    <div class="ev-flyer"><div class="art" id="evArt"></div><div class="date" id="evDate"></div></div>
+    <div class="ev-info">
+      <span class="tag" id="evStatus"></span>
+      <h3 id="evTitle"></h3>
+      <p class="ev-place" id="evPlace"></p>
+      <h4>Horarios</h4>
+      <ul class="sched" id="evSched"></ul>
+      <h4>Qué incluye</h4>
+      <ul class="incl" id="evIncl"></ul>
+      <p class="ev-note" id="evNote"></p>
+      <div class="ev-actions">
+        <button class="btn" type="button" id="evRemind">Quiero un recordatorio</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<!-- ============ 5. COMUNIDAD ============ -->
+<section id="comunidad" aria-labelledby="com-title">
+  <div class="marquee-bg" aria-hidden="true" id="marquee"></div>
+  <div class="wrap">
+    <div class="reveal">
+      <span class="tag">/ Comunidad</span>
+      <h2 id="com-title">Seguinos,<br>escribinos, bailá</h2>
+    </div>
+    <div class="rows reveal">
+      <div class="row">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--pink2)" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".8" fill="var(--pink2)"/></svg>
+        <div><h3>Instagram</h3><p>@saphicon.arg — flyers, fotos y avisos de cada fecha.</p></div>
+        <a class="btn" href="https://www.instagram.com/saphicon.arg/" target="_blank" rel="noopener">Seguir <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="row">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--violet)" stroke-width="1.8" aria-hidden="true"><path d="M17.5 8.5C16.5 5.5 13 4.5 10.5 5.5 7.5 6.7 6.5 10 7 13c.5 3.2 3 5.5 6 5.3 2.8-.2 4.5-2.2 4.5-4.3 0-2.600-2.700-4-5.200-3.300-1.800.5-2.300 2.300-1.300 3.200 1.300 1.100 4 .5 4.300-2.400"/></svg>
+        <div><h3>Threads</h3><p>Conversación, memes y novedades de la comunidad.</p></div>
+        <!-- TODO: reemplazar href="#" por el perfil real de Threads -->
+        <a class="btn" href="#" target="_blank" rel="noopener">Seguir <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="row">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--mint)" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M7 9.5c3.5-1 7-.7 10 1M7.5 12.5c3-.8 6-.5 8.500 1M8 15.500c2.500-.6 5-.3 7 .8"/></svg>
+        <div><h3>Playlist</h3><p>La banda sonora de la noche, para escuchar antes y después.</p></div>
+        <!-- TODO: reemplazar href="#" por la playlist real de Spotify -->
+        <a class="btn" href="#" target="_blank" rel="noopener">Escuchar <span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ============ 6. FOOTER ============ -->
+<footer id="recordatorios">
+  <div class="wrap grid12">
+    <div class="f-left">
+      <span class="tag">/ Recordatorios</span>
+      <h2>No te<br>pierdas<br>ninguna</h2>
+      <p class="f-lead">Dejá tu mail y te avisamos antes de cada fecha. Elegí un evento puntual o recibí todos.</p>
+      <form id="remindForm" novalidate>
+        <div class="field"><label for="rName">Nombre</label><input id="rName" name="nombre" type="text" autocomplete="name" required></div>
+        <div class="field"><label for="rMail">Email</label><input id="rMail" name="email" type="email" autocomplete="email" required></div>
+        <div class="field"><label for="rEvent">¿De qué evento?</label><select id="rEvent" name="evento"></select></div>
+        <label class="check"><input type="checkbox" id="rOk" name="consentimiento" required><span>Acepto recibir recordatorios por mail de Saphicon. Puedo darme de baja cuando quiera.</span></label>
+        <div><button class="btn" type="submit">Quiero recordatorios</button></div>
+        <p id="formMsg" role="status"></p>
+      </form>
+    </div>
+    <div class="f-right">
+      <span class="tag">/ Dónde</span>
+      <h2 style="font-size:clamp(1.6rem,4vw,3rem)">Feliza Cultura Arcoiris</h2>
+      <div class="map" aria-hidden="true"><div class="pin"></div><small>Av. Córdoba · Buenos Aires</small></div>
+      <a class="btn lemon" href="https://www.google.com/maps/search/?api=1&query=Feliza+Cultura+Arcoiris+Av+C%C3%B3rdoba+Buenos+Aires" target="_blank" rel="noopener">Abrir en Google Maps <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+  <div class="wrap f-bottom">
+    <span>© <span id="year"></span> Saphicon · Hecho con orgullo</span>
+    <span><a class="ulink" href="https://www.instagram.com/saphicon.arg/" target="_blank" rel="noopener">@saphicon.arg</a></span>
+  </div>
+</footer>
+
+<script>
+(function(){
+  'use strict';
+  var $ = function(s,c){return (c||document).querySelector(s)};
+  var $$ = function(s,c){return Array.prototype.slice.call((c||document).querySelectorAll(s))};
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ====== CONTENIDO EDITABLE (PLACEHOLDER) ====== */
+  // Cada evento: horarios = [hora, actividad], incluye = lista de lo que entra. Todo de ejemplo hasta confirmar.
+  var EX = 'Información de ejemplo: se confirma cuando se publique el evento.';
+  var LUGAR = 'Feliza Cultura Arcoiris · Av. Córdoba, Buenos Aires';
+  var EVENTS = [
+    {t:'Noche Saphicon — ejemplo 1', d:'05', m:'DIC', meta:'Música en vivo · 21 h', st:'upcoming', c:'var(--pink)', lugar:LUGAR,
+      horarios:[['20:30','Apertura de puertas'],['21:00','Primer show en vivo'],['22:30','Segundo show'],['00:00','DJ set hasta el cierre']],
+      incluye:['Entrada general','Shows en vivo (artistas a confirmar)','DJ set','Feria de arte en el hall'], nota:EX},
+    {t:'Feria de arte disidente — ejemplo', d:'12', m:'DIC', meta:'Muestra y mercado · 17 h', st:'upcoming', c:'var(--orange)', lugar:LUGAR,
+      horarios:[['17:00','Apertura de la feria'],['19:00','Charla abierta'],['21:00','Cierre']],
+      incluye:['Entrada libre','Puestos de artistas y fanzines','Muestra de arte','Charla abierta'], nota:EX},
+    {t:'Karaoke fandom — ejemplo', d:'19', m:'DIC', meta:'Karaoke · 22 h', st:'upcoming', c:'var(--violet)', lugar:LUGAR,
+      horarios:[['21:30','Apertura de puertas'],['22:00','Arranca el karaoke'],['01:00','Cierre']],
+      incluye:['Entrada general','Karaoke con anotación en el momento','Playlist de la noche'], nota:EX},
+    {t:'Cierre de año — ejemplo', d:'27', m:'DIC', meta:'Fiesta · 23 h', st:'upcoming', c:'var(--mint)', lugar:LUGAR,
+      horarios:[['22:30','Apertura de puertas'],['23:00','Show de apertura'],['00:30','DJ set'],['03:00','Cierre']],
+      incluye:['Entrada general','Show en vivo','DJ set'], nota:EX},
+    {t:'Edición anterior — ejemplo 1', d:'14', m:'NOV', meta:'Música en vivo', st:'past', c:'var(--pink)', lugar:LUGAR,
+      horarios:[['21:00','Apertura de puertas'],['22:00','Show en vivo'],['00:00','DJ set']],
+      incluye:['Entrada general','Show en vivo','DJ set'], nota:EX},
+    {t:'Edición anterior — ejemplo 2', d:'24', m:'OCT', meta:'Fiesta', st:'past', c:'var(--violet)', lugar:LUGAR,
+      horarios:[['22:00','Apertura de puertas'],['23:00','DJ set']],
+      incluye:['Entrada general','DJ set'], nota:EX}
+  ];
+  var GALLERY = [1.25,.8,1,1.4,.9,1.1,.75,1.3,1,1.2,.85,1.0]; // proporciones alto/ancho (placeholders)
+  var ARTISTS = ['Artista 01','Artista 02','Artista 03','Artista 04','Artista 05','Artista 06','Artista 07','Artista 08'];
+
+  /* ====== Año ====== */
+  $('#year').textContent = new Date().getFullYear();
+
+  /* ====== Tema claro/oscuro ====== */
+  var root = document.documentElement, themeBtn = $('#themeBtn');
+  function syncTheme(){
+    var light = root.dataset.theme === 'light';
+    themeBtn.setAttribute('aria-pressed', String(light));
+    themeBtn.setAttribute('aria-label', light ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro');
+    var meta = $('meta[name="theme-color"]'); if(meta) meta.content = light ? '#F8F9FA' : '#0A0A0A';
+  }
+  themeBtn.addEventListener('click', function(){
+    var next = root.dataset.theme === 'light' ? 'dark' : 'light';
+    root.dataset.theme = next;
+    try{ localStorage.setItem('saphicon-theme', next); }catch(e){}
+    syncTheme();
+  });
+  syncTheme();
+
+  /* ====== Menú móvil ====== */
+  var burger = $('#burger'), menu = $('#mobileMenu');
+  function setMenu(open){
+    menu.classList.toggle('open', open);
+    burger.setAttribute('aria-expanded', String(open));
+    burger.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
+    document.body.classList.toggle('lock', open);
+    if(open){ menu.removeAttribute('inert'); } else { menu.setAttribute('inert',''); }
+  }
+  menu.setAttribute('inert','');
+  burger.addEventListener('click', function(){ setMenu(!menu.classList.contains('open')); });
+  $$('a', menu).forEach(function(a){ a.addEventListener('click', function(){ setMenu(false); }); });
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape' && menu.classList.contains('open')) setMenu(false); });
+
+  /* ====== Carrusel vertical ====== */
+  var vt = $('#vtrack'), vhtml = '';
+  for(var i=0;i<6;i++){ vhtml += '<div class="vitem"><div class="art art-'+i+'"></div><span>EVENTO '+String(i+1).padStart(2,'0')+'</span></div>'; }
+  vt.innerHTML = vhtml + vhtml.replace(/<div class="vitem">/g,'<div class="vitem" aria-hidden="true">');
+
+  /* ====== Agenda ====== */
+  var cardsEl = $('#cards');
+  cardsEl.innerHTML = EVENTS.map(function(ev,i){
+    return '<article class="card" data-st="'+ev.st+'">'+
+      '<div class="flyer"><div class="art art-'+(i%6)+'" role="img" aria-label="Flyer de ejemplo: '+ev.t+'"><span>FLYER</span></div>'+
+      '<div class="date" style="--c:'+ev.c+'"><b>'+ev.d+'</b><small>'+ev.m+'</small></div>'+
+      (ev.st==='past'?'<span class="past-tag">PASADO</span>':'')+'</div>'+
+      '<div class="body"><h3>'+ev.t+'</h3><p class="meta">'+ev.meta+'</p>'+
+      '<button class="btn" type="button" data-ev="'+i+'" aria-haspopup="dialog" aria-label="Más info de '+ev.t+'">Más info <span aria-hidden="true">→</span></button></div></article>';
+  }).join('');
+  var cards = $$('.card', cardsEl), chips = $$('.chip');
+  function applyFilter(f, instant){
+    cards.forEach(function(c){
+      var show = c.dataset.st === f;
+      if(show){
+        c.hidden = false;
+        if(instant){ c.classList.remove('out'); }
+        else requestAnimationFrame(function(){ requestAnimationFrame(function(){ c.classList.remove('out'); }); });
+      } else {
+        c.classList.add('out');
+        if(instant) c.hidden = true;
+        else setTimeout(function(){ if(c.dataset.st !== currentFilter) c.hidden = true; }, 300);
+      }
+    });
+  }
+  var currentFilter = 'upcoming';
+  chips.forEach(function(ch){
+    ch.addEventListener('click', function(){
+      currentFilter = ch.dataset.filter;
+      chips.forEach(function(x){ x.setAttribute('aria-pressed', String(x===ch)); });
+      $('#agenda-title').innerHTML = currentFilter==='upcoming' ? 'Próximos<br>eventos' : 'Eventos<br>pasados';
+      applyFilter(currentFilter, reduce);
+    });
+  });
+  applyFilter(currentFilter, true);
+
+  /* ====== Galería + Lightbox ====== */
+  var masonry = $('#masonry');
+  masonry.innerHTML = GALLERY.map(function(r,i){
+    return '<button class="g-item" type="button" data-i="'+i+'" style="aspect-ratio:1/'+r+'" aria-label="Abrir imagen '+(i+1)+' de '+GALLERY.length+'">'+
+      '<div class="art art-'+(i%6)+'"></div><div class="duo"></div><span class="lbl">FOTO '+String(i+1).padStart(2,'0')+'</span></button>';
+  }).join('');
+  var lb = $('#lightbox'), lbArt = $('#lbArt'), lbStage = $('#lbStage'), lbCap = $('#lbCap'), cur = 0, lastBtn = null;
+  function show(i){
+    cur = (i + GALLERY.length) % GALLERY.length;
+    lbArt.className = 'art art-' + (cur % 6);
+    lbStage.style.aspectRatio = '1/' + GALLERY[cur];
+    lbStage.style.maxHeight = '78vh';
+    lbCap.textContent = 'FOTO ' + String(cur+1).padStart(2,'0') + ' / ' + String(GALLERY.length).padStart(2,'0');
+  }
+  masonry.addEventListener('click', function(e){
+    var b = e.target.closest('.g-item'); if(!b) return;
+    lastBtn = b; show(+b.dataset.i);
+    if(typeof lb.showModal === 'function') lb.showModal(); else lb.setAttribute('open','');
+    $('#lbClose').focus();
+  });
+  function closeLb(){ if(lb.open){ lb.close(); if(lastBtn) lastBtn.focus(); } }
+  $('#lbClose').addEventListener('click', closeLb);
+  $('#lbPrev').addEventListener('click', function(){ show(cur-1); });
+  $('#lbNext').addEventListener('click', function(){ show(cur+1); });
+  lb.addEventListener('click', function(e){ if(e.target === lb || e.target.classList.contains('lb-inner')) closeLb(); });
+  lb.addEventListener('keydown', function(e){
+    if(e.key==='ArrowLeft'){ show(cur-1); }
+    else if(e.key==='ArrowRight'){ show(cur+1); }
+  });
+
+  /* ====== Marquee de artistas ====== */
+  var line = ARTISTS.map(function(a){ return '<span>'+a+' ✦</span>'; }).join('');
+  var mqHtml = '';
+  for(var k=0;k<2;k++){ mqHtml += '<div class="mq">'+line+line+'</div>'; }
+  $('#marquee').innerHTML = mqHtml;
+
+  /* ====== Cinta RGB + pausa de animaciones fuera de pantalla ====== */
+  var tkLine = ['Saphicon','Cultura sáfica','Arte disidente','Música en vivo','Comunidad'].map(function(t){ return '<span>'+t+' ✦</span>'; }).join('');
+  $('#tk').innerHTML = tkLine + tkLine + tkLine + tkLine;
+  if('IntersectionObserver' in window){
+    var fxIo = new IntersectionObserver(function(es){
+      es.forEach(function(en){ en.target.classList.toggle('off', !en.isIntersecting); });
+    });
+    [$('#inicio'), $('.ticker'), $('.vcar'), $('#comunidad')].forEach(function(el){ fxIo.observe(el); });
+  }
+
+  /* ====== Cartel de "Más info" ====== */
+  var evModal = $('#evModal'), evLast = null, evCur = 0, remindSel = $('#rEvent');
+  function closeEv(){
+    document.body.classList.remove('lock');
+    if(evModal.open) evModal.close();
+  }
+  function openEvent(i, trigger){
+    var ev = EVENTS[i]; evCur = i; evLast = trigger;
+    $('#evTitle').textContent = ev.t;
+    $('#evPlace').textContent = ev.lugar;
+    $('#evArt').className = 'art art-' + (i % 6);
+    var dt = $('#evDate'); dt.style.setProperty('--c', ev.c); dt.innerHTML = '<b>' + ev.d + '</b><small>' + ev.m + '</small>';
+    $('#evStatus').textContent = ev.st === 'past' ? '/ Evento pasado' : '/ Próximo evento';
+    $('#evSched').innerHTML = ev.horarios.map(function(h){ return '<li><b>' + h[0] + '</b><span>' + h[1] + '</span></li>'; }).join('');
+    $('#evIncl').innerHTML = ev.incluye.map(function(x){ return '<li>' + x + '</li>'; }).join('');
+    $('#evNote').textContent = ev.nota || '';
+    $('#evRemind').hidden = ev.st === 'past';
+    document.body.classList.add('lock');
+    if(typeof evModal.showModal === 'function') evModal.showModal(); else evModal.setAttribute('open','');
+    $('#evClose').focus();
+  }
+  cardsEl.addEventListener('click', function(e){
+    var b = e.target.closest('[data-ev]'); if(b) openEvent(+b.dataset.ev, b);
+  });
+  $('#evClose').addEventListener('click', closeEv);
+  evModal.addEventListener('click', function(e){ if(e.target === evModal) closeEv(); });
+  evModal.addEventListener('close', function(){
+    document.body.classList.remove('lock');
+    if(evLast){ evLast.focus(); }
+  });
+  $('#evRemind').addEventListener('click', function(){
+    evLast = null; closeEv();
+    remindSel.value = String(evCur);
+    $('#recordatorios').scrollIntoView({behavior: reduce ? 'auto' : 'smooth'});
+    setTimeout(function(){ $('#rName').focus({preventScroll:true}); }, reduce ? 0 : 700);
+  });
+
+  /* ====== Formulario de recordatorios ====== */
+  // El selector se arma solo con los eventos "próximos" de EVENTS.
+  remindSel.innerHTML = '<option value="all">Todos los eventos de Saphicon</option>' + EVENTS.map(function(ev,i){
+    return ev.st === 'upcoming' ? '<option value="' + i + '">' + ev.t + ' · ' + ev.d + ' ' + ev.m + '</option>' : '';
+  }).join('');
+  // TODO: conectar a tu backend o servicio de mailing (Mailchimp, Brevo, Formspree, endpoint propio) con fetch() dentro de este handler.
+  // Datos a enviar: nombre, email, evento (remindSel.value: "all" o índice en EVENTS) y consentimiento.
+  var form = $('#remindForm'), msg = $('#formMsg');
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    var ok = true;
+    $$('input[type="text"],input[type="email"]', form).forEach(function(el){
+      var bad = !el.value.trim() || (el.type === 'email' && !/^\S+@\S+\.\S+$/.test(el.value));
+      el.setAttribute('aria-invalid', String(bad));
+      if(bad && ok){ el.focus(); ok = false; }
+    });
+    var chk = $('#rOk');
+    chk.setAttribute('aria-invalid', String(!chk.checked));
+    if(!chk.checked && ok){ chk.focus(); ok = false; }
+    msg.style.color = ok ? 'var(--mint)' : '#FF6B9D';
+    msg.textContent = ok
+      ? 'Borrador: el envío todavía no está conectado, por ahora no se guarda tu mail.'
+      : 'Revisá los campos marcados: nombre, email válido y aceptar recibir recordatorios.';
+  });
+
+  /* ====== Revelado al scroll ====== */
+  var reveals = $$('.reveal');
+  if('IntersectionObserver' in window){
+    var io = new IntersectionObserver(function(es){
+      es.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); } });
+    },{threshold:.12, rootMargin:'0px 0px -6% 0px'});
+    reveals.forEach(function(r){ io.observe(r); });
+  } else { reveals.forEach(function(r){ r.classList.add('in'); }); }
+
+  /* ====== Nav activa ====== */
+  if('IntersectionObserver' in window){
+    var links = $$('nav.main a');
+    var so = new IntersectionObserver(function(es){
+      es.forEach(function(en){
+        if(en.isIntersecting){
+          links.forEach(function(a){ a.classList.toggle('active', a.getAttribute('href') === '#'+en.target.id); });
+        }
+      });
+    },{rootMargin:'-45% 0px -50% 0px'});
+    $$('section[id], footer[id]').forEach(function(s){ so.observe(s); });
+  }
+
+  /* ====== Progreso + parallax (rAF, solo transform) ====== */
+  var prog = $('#progress'), hero = $('#heroInner'), ticking = false;
+  function onScroll(){
+    var h = document.documentElement.scrollHeight - window.innerHeight;
+    var y = window.scrollY;
+    prog.style.transform = 'scaleX(' + (h > 0 ? Math.min(1, y/h) : 0) + ')';
+    if(!reduce && y < window.innerHeight * 1.2){ hero.style.transform = 'translate3d(0,' + (y*0.18).toFixed(1) + 'px,0)'; }
+    ticking = false;
+  }
+  window.addEventListener('scroll', function(){ if(!ticking){ ticking = true; requestAnimationFrame(onScroll); } }, {passive:true});
+  window.addEventListener('resize', onScroll);
+  onScroll();
+})();
+</script>
+</body>
+</html>
